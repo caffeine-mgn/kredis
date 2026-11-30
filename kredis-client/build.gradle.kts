@@ -87,3 +87,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+/*
+ * Настройка тестовой задачи — ЗДЕСЬ, а не в корневом build.gradle.kts.
+ *
+ * `tasks.withType<Test>()` в корне не видит задачи подпроектов: блок молча
+ * ничего не настраивал (проверено логгером — ни одной строки), из-за чего
+ * `-Dkredis.integration=true` не доезжало до форка и интеграционные тесты
+ * оставались SKIPPED при «зелёном» прогоне.
+ *
+ * useJUnitPlatform() НЕ включать: `kotlin.test.Test` типизируется в JUnit4
+ * (kotlin-test-junit), движка Vintage в classpath нет — kotlin-тесты станут
+ * невидимыми.
+ */
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("started", "passed", "failed", "skipped")
+        showStandardStreams = true
+    }
+    listOf("kredis.integration", "kredis.host", "kredis.port", "kredis.valkey.port").forEach { name ->
+        providers.systemProperty(name).orNull?.let { value -> systemProperty(name, value) }
+    }
+}
