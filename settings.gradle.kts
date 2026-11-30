@@ -38,3 +38,10 @@ rootProject.name = "kredis"
  */
 include(":kredis-core")
 include(":kredis-client")
+
+/*
+ * benchmark — модуль ИЗМЕРЕНИЙ, не библиотека: не публикуется (плагин
+ * публикации не применяется), в каталог библиотек не вписывается.
+ * Сравнивает kredis (jvm и linuxX64) с Jedis на одинаковой нагрузке.
+ */
+include(":benchmark")

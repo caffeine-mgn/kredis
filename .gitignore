@@ -8,3 +8,4 @@ local.properties
 .kotlin/
 .cortexkit/
 .DS_Store
+benchmark/build/
