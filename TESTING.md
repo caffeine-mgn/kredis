@@ -116,6 +116,29 @@ cd ~/WORK/kredis && ./gradlew \
 klib), исполнять их там нельзя.
 
 
+## Интеграционные тесты: Testcontainers из JVM-цели
+
+Тесты лежат в `jvmTest`, но проверяют **`commonMain`** — общий код, который
+компилируется и в нативные таргеты. JVM здесь исполнитель: другого способа
+запустить `commonMain` на Linux нет (кроме `linuxX64Test`, где нет
+Testcontainers).
+
+Сервер поднимается **самим тестом**, внешний `podman-compose` не нужен:
+
+- `RedisContainers.redis` — `redis:7-alpine`, проверяется версия 7.4.12
+- `RedisContainers.valkey` — `valkey/valkey:8-alpine`, версия 8.1.12
+- порт динамический (`getMappedPort`), конфликта с локальным Redis нет
+- один контейнер на весь прогон (`object` + `by lazy`)
+- остановка — Ryuk (shutdown hook), НЕ `@AfterAll`
+
+Требуется docker-совместимый сокет. На podman:
+
+```bash
+systemctl enable --now podman.socket
+export DOCKER_HOST=unix:///run/podman/podman.sock
+curl -s --unix-socket /run/podman/podman.sock http://d/version   # проверка
+```
+
 ## Локальная проверка перед тегом
 
 ```bash
@@ -123,8 +146,7 @@ klib), исполнять их там нельзя.
 ./gradlew :kredis-core:jvmTest :kredis-core:linuxX64Test \
           :kredis-client:jvmTest --rerun-tasks
 
-# Интеграция с живым сервером:
-podman run -d --name kredis-test -p 6379:6379 docker.io/library/redis:7-alpine
+# Интеграция: контейнеры поднимутся сами.
 ./gradlew :kredis-client:jvmTest -Dkredis.integration=true --rerun-tasks
 
 # Публикация в mavenLocal без подписи (проверка координат и POM):

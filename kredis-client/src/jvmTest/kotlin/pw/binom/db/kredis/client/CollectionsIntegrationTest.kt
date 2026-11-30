@@ -1,7 +1,5 @@
 package pw.binom.db.kredis.client
 
-import kotlinx.coroutines.runBlocking
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,8 +15,8 @@ import kotlin.test.assertTrue
  */
 class CollectionsIntegrationTest {
 
-    private val host = System.getProperty("kredis.host", "127.0.0.1")
-    private val port = System.getProperty("kredis.port", "6379").toInt()
+    private val host get() = RedisContainers.redis.host
+    private val port get() = RedisContainers.redis.port
 
     @Test
     fun hashesResp2() = integration { hashes(resp2Config()) }
@@ -198,17 +196,8 @@ class CollectionsIntegrationTest {
 
     private fun resp3Config() = RedisConfig(RedisAddress(host, port), useResp3 = true)
 
-    private fun uniqueKey(scope: String) = "kredis:it:$scope:${Random.nextLong()}"
-
     private fun integration(block: suspend () -> Unit) {
         assumeIntegrationEnabled()
-        runBlocking { block() }
-    }
-
-    private fun assumeIntegrationEnabled() {
-        org.junit.Assume.assumeTrue(
-            "kredis.integration=true требуется для интеграционных тестов",
-            System.getProperty("kredis.integration") == "true",
-        )
+        runBlockingTest(block)
     }
 }

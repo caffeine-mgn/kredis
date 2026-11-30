@@ -104,12 +104,9 @@ WebSocket-only client would be a different library with a different contract.
 # Unit tests: parser, encoder, config validation. No server needed.
 ./gradlew :kredis-core:jvmTest :kredis-client:jvmTest
 
-# Integration: real server. Start one first:
-#   podman run -d -p 6379:6379 docker.io/library/redis:7-alpine
+# Integration: the test starts its own containers (Testcontainers) —
+# both Redis and Valkey. Nothing to start beforehand, only docker/podman.
 ./gradlew :kredis-client:jvmTest -Dkredis.integration=true
-
-# Against Valkey on another port:
-./gradlew :kredis-client:jvmTest -Dkredis.integration=true -Dkredis.valkey.port=6380
 ```
 
 Native targets: `./gradlew :kredis-core:linuxX64Test` (runs; other native

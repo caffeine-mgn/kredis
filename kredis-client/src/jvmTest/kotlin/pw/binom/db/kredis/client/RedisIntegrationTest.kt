@@ -1,35 +1,38 @@
 package pw.binom.db.kredis.client
 
-import kotlinx.coroutines.runBlocking
 import pw.binom.db.kredis.core.RedisCommandException
 import pw.binom.db.kredis.core.RespValue
+import pw.binom.db.kredis.core.stringOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 /*
- * Интеграция с живым сервером.
+ * Интеграция с живым сервером, поднятым Testcontainers.
  *
- * ## Почему гейт внутри тела, а не `@EnabledIfSystemProperty`
+ * Тесты лежат в `jvmTest`, но проверяют `commonMain` — код, который
+ * компилируется и в нативные таргеты. JVM здесь только исполнитель.
  *
- * `@EnabledIfSystemProperty` работает только на JUnit5-методах. Тесты здесь
- * помечены `kotlin.test.Test` (он же JUnit5 через kotlin-test-junit), и
- * условие на классе давало SKIPPED даже при `-Dkredis.integration=true`.
- * Проверено на прогоне: 4 теста SKIPPED при верном свойстве.
+ * ## Гейт
  *
- * Свойство прокидывается в форк тестовой JVM в корневом build.gradle.kts —
- * Gradle сам `-D` в тесты не передаёт.
+ * `-Dkredis.integration=true` — выключатель на случай машины без контейнеров
+ * (CI без Docker, чужой ноутбук). По умолчанию контейнер поднимается сам:
+ * без внешнего `podman-compose` и без угадывания портов.
+ *
+ * Проверка ВНУТРИ тела, а не `@EnabledIfSystemProperty`: на `kotlin.test.Test`
+ * условие на классе даёт SKIPPED даже при `true` (проверено — 5 тестов).
  */
 class RedisIntegrationTest {
 
-    private val host = System.getProperty("kredis.host", "127.0.0.1")
-    private val port = System.getProperty("kredis.port", "6379").toInt()
+    private val endpoint get() = RedisContainers.redis
+    private val host get() = endpoint.host
+    private val port get() = endpoint.port
 
     @Test
     fun ping() {
         assumeIntegrationEnabled()
-        runBlocking {
+        runBlockingTest {
             val cfg = RedisConfig(RedisAddress(host, port), useResp3 = false)
             openRedisConnection(cfg).use { c ->
                 assertEquals(RespValue.SimpleString("PONG"), c.execute("PING"))
@@ -40,7 +43,7 @@ class RedisIntegrationTest {
     @Test
     fun hello3GivesVersion() {
         assumeIntegrationEnabled()
-        runBlocking {
+        runBlockingTest {
             val cfg = RedisConfig(RedisAddress(host, port))
             openRedisConnection(cfg).use { c ->
                 assertNotNull(c.serverVersion, "HELLO 3 должен отдать version")
@@ -51,7 +54,7 @@ class RedisIntegrationTest {
     @Test
     fun unknownCommandGivesRedisCommandException() {
         assumeIntegrationEnabled()
-        runBlocking {
+        runBlockingTest {
             val cfg = RedisConfig(RedisAddress(host, port), useResp3 = false)
             openRedisConnection(cfg).use { c ->
                 val error = assertFailsWith<RedisCommandException> {
@@ -62,11 +65,11 @@ class RedisIntegrationTest {
         }
     }
 
-    /** Живой сокет: SET → GET → DEL, включая бинарное значение. */
+    /** Живой сокет: SET → GET → DEL. */
     @Test
     fun setGetDelOverLiveSocket() {
         assumeIntegrationEnabled()
-        runBlocking {
+        runBlockingTest {
             val cfg = RedisConfig(RedisAddress(host, port), useResp3 = false)
             openRedisConnection(cfg).use { c ->
                 val key = "kredis:it:${kotlin.random.Random.nextLong()}"
@@ -85,7 +88,7 @@ class RedisIntegrationTest {
     @Test
     fun binaryValueSurvivesRoundTrip() {
         assumeIntegrationEnabled()
-        runBlocking {
+        runBlockingTest {
             val cfg = RedisConfig(RedisAddress(host, port), useResp3 = false)
             openRedisConnection(cfg).use { c ->
                 val key = "kredis:it:bin:${kotlin.random.Random.nextLong()}"
@@ -100,11 +103,41 @@ class RedisIntegrationTest {
             }
         }
     }
+}
 
-    private fun assumeIntegrationEnabled() {
-        org.junit.Assume.assumeTrue(
-            "kredis.integration=true требуется для интеграционных тестов",
-            System.getProperty("kredis.integration") == "true",
+/*
+ * Второй сервер: Valkey. Форк Redis с тем же RESP — клиент обязан работать
+ * без единой правки. Проверяется отдельным тестом, а не «на глазок»:
+ * контейнер поднимается здесь же и проходит по тому же пути, что Redis.
+ */
+class ValkeyIntegrationTest {
+
+    private val endpoint get() = RedisContainers.valkey
+
+    @Test
+    fun sameProtocolOnValkey() {
+        assumeIntegrationEnabled()
+        runBlockingTest {
+            val cfg = RedisConfig(RedisAddress(endpoint.host, endpoint.port), useResp3 = true)
+            openRedisConnection(cfg).use { c ->
+                assertEquals(RespValue.SimpleString("PONG"), c.execute("PING"))
+                val key = "kredis:it:valkey:${kotlin.random.Random.nextLong()}"
+                c.execute("SET", key, "from-valkey")
+                assertEquals("from-valkey", c.execute("GET", key).stringOrNull)
+                c.execute("DEL", key)
+            }
+        }
+    }
+
+    /** Тип сервера в INFO: `valkey_version` есть только у Valkey. */
+    @Test
+    fun serverIsActuallyValkey() {
+        assumeIntegrationEnabled()
+        val info = RedisContainers.valkey.rawCommand("INFO", "server")
+        assertEquals(
+            true,
+            info.contains("valkey_version"),
+            "поднялся не Valkey: ${info.take(200)}",
         )
     }
 }

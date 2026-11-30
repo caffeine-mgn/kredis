@@ -1,8 +1,6 @@
 package pw.binom.db.kredis.client
 
-import kotlinx.coroutines.runBlocking
 import pw.binom.db.kredis.core.RedisCommandException
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,8 +20,8 @@ import kotlin.time.Duration.Companion.seconds
  */
 class StringsAndKeysIntegrationTest {
 
-    private val host = System.getProperty("kredis.host", "127.0.0.1")
-    private val port = System.getProperty("kredis.port", "6379").toInt()
+    private val host get() = RedisContainers.redis.host
+    private val port get() = RedisContainers.redis.port
 
     @Test
     fun strings() = integration {
@@ -243,17 +241,8 @@ class StringsAndKeysIntegrationTest {
 
     private fun resp2Config() = RedisConfig(RedisAddress(host, port), useResp3 = false)
 
-    private fun uniqueKey(scope: String) = "kredis:it:$scope:${Random.nextLong()}"
-
     private fun integration(block: suspend () -> Unit) {
         assumeIntegrationEnabled()
-        runBlocking { block() }
-    }
-
-    private fun assumeIntegrationEnabled() {
-        org.junit.Assume.assumeTrue(
-            "kredis.integration=true требуется для интеграционных тестов",
-            System.getProperty("kredis.integration") == "true",
-        )
+        runBlockingTest(block)
     }
 }

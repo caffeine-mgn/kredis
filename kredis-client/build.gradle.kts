@@ -74,6 +74,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.junit.jupiter)
+            implementation(libs.testcontainers.junit)
         }
     }
 }

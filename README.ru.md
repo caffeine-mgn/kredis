@@ -107,12 +107,9 @@ WebSocket был бы другой библиотекой с другим кон
 # Юнит-тесты: парсер, энкодер, валидация конфигов. Сервер не нужен.
 ./gradlew :kredis-core:jvmTest :kredis-client:jvmTest
 
-# Интеграция с живым сервером. Сначала поднять его:
-#   podman run -d -p 6379:6379 docker.io/library/redis:7-alpine
+# Интеграция: контейнеры поднимает сам тест (Testcontainers), Redis и Valkey.
+# Ничего заранее поднимать не нужно — нужен только docker/podman.
 ./gradlew :kredis-client:jvmTest -Dkredis.integration=true
-
-# Против Valkey на другом порту:
-./gradlew :kredis-client:jvmTest -Dkredis.integration=true -Dkredis.valkey.port=6380
 ```
 
 Нативные таргеты: `./gradlew :kredis-core:linuxX64Test` (исполняется;
