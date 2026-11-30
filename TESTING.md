@@ -98,6 +98,23 @@ jobs:
 | `version = "unspecified"` = не пусто | проверять явно, иначе SNAPSHOT уедет в релиз (сделано) |
 | `useJUnitPlatform()` при `kotlin.test` | kotlin-тесты станут невидимыми (движка Vintage нет); не включать |
 | `tasks.withType<Test>()` в корне | не видит задачи подпроектов — настройка в модуле |
+| Apple-артефактов нет в локальной публикации | это норма: на Linux Apple-задачи гасятся, релиз с мак-раннера публикует их сам |
+
+## Ручная проверка Apple-таргетов
+
+Apple собирается **только на маке**. Пока не пришёл релиз, проверка — руками
+на `mac.xx`:
+
+```bash
+ssh mac.xx   # мак-mini пользователя, KMP-хост
+cd ~/WORK/kredis && ./gradlew \
+  :kredis-core:macosArm64Test :kredis-client:macosArm64Test \
+  :compileKotlinMacosX64 :compileKotlinIosArm64 :compileKotlinIosSimulatorArm64
+```
+
+На Linux-хосте Apple-таргеты проходят только `compileKotlin*` (кросс-линковка
+klib), исполнять их там нельзя.
+
 
 ## Локальная проверка перед тегом
 

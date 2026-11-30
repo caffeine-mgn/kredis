@@ -119,6 +119,12 @@ subprojects {
  * `publishToMavenLocal` пытается сгенерировать metadata для macosArm64 и
  * падает FileNotFoundException на отсутствующем klib: задача публикации есть,
  * артефакта нет. Поэтому задачи Apple-публикаций гасятся по хосту.
+ *
+ * ⚠️ Это НЕ дыра, а норма: релиз идёт с macOS-раннера, где условие ложно и
+ * публикуется всё. Проверено на Linux-хосте: `publishToMavenLocal` даёт
+ * BUILD SUCCESSFUL и кладёт jvm/android/linux/mingw — Apple-артефактов нет,
+ * и это ожидаемо. Чтобы не выглядело тихой потерей, задача не просто
+ * выключается, а пишет строку в лог.
  */
 val hostIsMac = org.jetbrains.kotlin.konan.target.HostManager.host.family ==
     org.jetbrains.kotlin.konan.target.Family.OSX
@@ -140,6 +146,10 @@ subprojects {
                 (n.endsWith("PublicationToMavenLocal") || n.endsWith("PublicationToMavenRepository"))
         }.configureEach {
             enabled = false
+            logger.lifecycle(
+                "[kredis] $path: Apple-таргет пропущен на не-Mac хосте — " +
+                    "релиз с macOS-раннера публикует его сам.",
+            )
         }
     }
 }
